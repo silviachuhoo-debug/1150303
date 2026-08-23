@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>三年三班學生作業進度查詢</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 15px; background-color: #f5f5f7; color: #333; }
+  .card { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .status-badge { display: inline-block; padding: 6px 10px; border-radius: 8px; font-size: 13px; font-weight: bold; }
+  
+  /* 對應您圖片中的 5 種狀態顏色 */
+  .status-blue { background: #0052cc; color: #ffffff; }          /* 已繳交 */
+  .status-yellow { background: #ffeb3b; color: #333333; }        /* 待訂正 */
+  .status-red { background: #b71c1c; color: #ffffff; }           /* 未繳交或未完成 */
+  .status-green { background: #4caf50; color: #ffffff; }         /* 已完成+訂正 */
+  .status-pink { background: #f48fb1; color: #333333; }          /* 已完成 不用訂正(全對) */
+  .status-default { background: #e0e0e0; color: #333333; }
+
+  button { width: 100%; padding: 12px; background: #06c755; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
+  input { width: 100%; padding: 10px; margin: 8px 0 16px 0; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+  </style>
+</head>
+<body>
+
+  <div id="loading" class="card">資料載入中，請稍候...</div>
+
+  <!-- 未綁定座號時顯示 -->
+  <div id="bind-section" class="card" style="display: none;">
+    <h3>首次使用身分綁定</h3>
+    <p>請輸入貴家長貴子弟的<b>學生座號</b>進行對應：</p>
+    <input type="number" id="seat-input" placeholder="例如：5" min="1" max="50">
+    <button onclick="submitBinding()">確認綁定</button>
+  </div>
+
+  <!-- 已綁定，顯示作業清單 -->
+  <div id="content-section" style="display: none;">
+    <div class="card">
+      <h2 id="student-info" style="margin:0 0 8px 0;">座號：--</h2>
+      <p style="margin:0; color:#666; font-size:14px;">每日即時作業處理情形</p>
+    </div>
+    <div id="homework-list"></div>
+  </div>
+
+<script>
+  const LIFF_ID = "2011217574-AkSgosHY"; // 替換為您的 LIFF ID
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbyOlHCpvZorA-6VhC9cgsK42AoM1uCfUOOLDYm1B2GlWOXu23cFGO03_hGoGd4gs-AB8w/exec_hGoGd4gs-AB8w/exec"; // 替換為您的 GAS 網址
+  let currentUserId = "";
+
+  async function main() {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) {
+      liff.login();
+      return;
+    }
+    const profile = await liff.getProfile();
+    currentUserId = profile.userId;
+    loadData();
+  }
+
+  function loadData() {
+    fetch(`${GAS_URL}?action=getStudentData&userId=${currentUserId}`)
+      .then(res => res.json())
+      .then(data => {
+        document.getElementById("loading").style.display = "none";
+        if (data.status === "unbound") {
+          document.getElementById("bind-section").style.display = "block";
+        } else if (data.status === "success") {
+          showHomework(data);
+        }
+      });
+  }
+
+  function submitBinding() {
+    const seat = document.getElementById("seat-input").value;
+    if (!seat) return alert("請輸入座號");
+
+    fetch(GAS_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "bindStudent", userId: currentUserId, seatNumber: seat })
+    })
+    .then(res => res.json())
+    .then(data => {
+      alert("綁定成功！");
+      location.reload();
+    });
+  }
+
+  function showHomework(data) {
+    document.getElementById("content-section").style.display = "block";
+    document.getElementById("student-info").innerText = `${data.seatNumber} 號 ${data.studentName || ''} 的作業進度`;
+    
+    const listContainer = document.getElementById("homework-list");
+    listContainer.innerHTML = "";
+
+    if (data.homework.length === 0) {
+      listContainer.innerHTML = `<div class="card"><p>目前尚無作業紀錄。</p></div>`;
+      return;
+    }
+
+    data.homework.forEach(item => {
+      let badgeClass = "status-completed";
+      if (item.status === "待訂正") badgeClass = "status-pending";
+      if (item.status === "未繳交") badgeClass = "status-missing";
+
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <div style="display:flex; justify-shadow:space-between; align-items:center;">
+          <div>
+            <span style="font-size:12px; color:#888;">${item.date}</span>
+            <div style="font-weight:bold; font-size:16px; margin-top:4px;">${item.item}</div>
+          </div>
+          <div>
+            <span class="status-badge ${badgeClass}">${item.status}</span>
+          </div>
+        </div>
+      `;
+      listContainer.appendChild(card);
+    });
+  }
+
+  main();
+function showHomework(data) {
+    document.getElementById("content-section").style.display = "block";
+    document.getElementById("student-info").innerText = `${data.seatNumber} 號 ${data.studentName || ''} 的作業進度`;
+    
+    const listContainer = document.getElementById("homework-list");
+    listContainer.innerHTML = "";
+
+    if (data.homework.length === 0) {
+      listContainer.innerHTML = `<div class="card"><p>目前尚無作業紀錄。</p></div>`;
+      return;
+    }
+
+    data.homework.forEach(item => {
+      let badgeClass = "status-default";
+      
+      // 自動比對下拉選單的文字並設定對應色彩
+      if (item.status.includes("已繳交")) badgeClass = "status-blue";
+      else if (item.status.includes("待訂正")) badgeClass = "status-yellow";
+      else if (item.status.includes("未繳交") || item.status.includes("未完成")) badgeClass = "status-red";
+      else if (item.status.includes("已完成+訂正")) badgeClass = "status-green";
+      else if (item.status.includes("不用訂正") || item.status.includes("全對")) badgeClass = "status-pink";
+
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <span style="font-size:12px; color:#888;">${item.date}</span>
+            <div style="font-weight:bold; font-size:16px; margin-top:4px;">${item.item}</div>
+          </div>
+          <div>
+            <span class="status-badge ${badgeClass}">${item.status}</span>
+          </div>
+        </div>
+      `;
+      listContainer.appendChild(card);
+    });
+  }
+</script>
+</body>
+</html>
